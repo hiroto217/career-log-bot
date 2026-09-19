@@ -46,6 +46,15 @@ function extractEntryId(pathname: string): number | null {
   return Number(match[1]);
 }
 
+/** project_id arrives from the request body, so it must be checked against
+ * the caller's own projects (projects.id is a global sequential id, not
+ * scoped or randomized per user) — otherwise an entry can be linked to, and
+ * leak the name of, a project owned by someone else. */
+async function ownsProject(db: D1Database, userId: string, projectId: number): Promise<boolean> {
+  const projects = await listProjectsForUser(db, userId);
+  return projects.some((p) => p.id === projectId);
+}
+
 export async function handleEntriesRoute(
   request: Request,
   env: Env,
@@ -60,6 +69,9 @@ export async function handleEntriesRoute(
   if (url.pathname === "/api/entries" && request.method === "POST") {
     const parsed = ManualEntrySchema.safeParse(await request.json());
     if (!parsed.success) return json({ error: parsed.error.message }, 400);
+    if (!(await ownsProject(env.DB, userId, parsed.data.project_id))) {
+      return json({ error: "project not found" }, 404);
+    }
     const entry = await insertManualEntry(env.DB, userId, parsed.data);
     return json(entry, 201);
   }
@@ -70,6 +82,9 @@ export async function handleEntriesRoute(
   if (request.method === "PATCH") {
     const parsed = EntryPatchSchema.safeParse(await request.json());
     if (!parsed.success) return json({ error: parsed.error.message }, 400);
+    if (parsed.data.project_id !== undefined && !(await ownsProject(env.DB, userId, parsed.data.project_id))) {
+      return json({ error: "project not found" }, 404);
+    }
     const updated = await updateEntry(env.DB, entryId, userId, parsed.data);
     if (!updated) return json({ error: "not found" }, 404);
     const entry = await getEntryOwnedByUser(env.DB, entryId, userId);

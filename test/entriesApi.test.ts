@@ -11,6 +11,7 @@ import {
   listEntriesForUser,
   updateEntry,
 } from "../src/db/repositories/entries";
+import { handleEntriesRoute } from "../src/routes/api/entries";
 
 function parseStatements(sql: string): string[] {
   return sql
@@ -112,5 +113,60 @@ describe("manual entries CRUD", () => {
     // Toggling an existing entry off must also drop it from the document listing.
     await updateEntry(env.DB, included.id, userId, { include_in_document: false });
     expect(await listEntriesForDocument(env.DB, userId)).toHaveLength(0);
+  });
+});
+
+function req(method: string, path: string, body?: unknown) {
+  const url = new URL(`https://example.com${path}`);
+  return {
+    request: new Request(url, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    url,
+  };
+}
+
+describe("handleEntriesRoute（project_id の所有権チェック）", () => {
+  it("他人の project_id を指定した作成・更新は拒否する", async () => {
+    const owner = "U_entries_project_owner";
+    const attacker = "U_entries_project_attacker";
+    await getOrCreateUser(env.DB, owner);
+    await getOrCreateUser(env.DB, attacker);
+    const ownerProject = await findOrCreateProject(env.DB, owner, "他人の案件", "main");
+    const attackerProject = await findOrCreateProject(env.DB, attacker, "自分の案件", "main");
+
+    const createBody = {
+      project_id: ownerProject.id,
+      period_start: null,
+      period_end: null,
+      role: null,
+      technologies: [],
+      task_summary: "IDOR確認用",
+      achievements: null,
+      process: null,
+    };
+    const { request: createReq, url: createUrl } = req("POST", "/api/entries", createBody);
+    const createRes = await handleEntriesRoute(createReq, env, createUrl, attacker);
+    expect(createRes.status).toBe(404);
+    expect(await listEntriesForUser(env.DB, attacker)).toHaveLength(0);
+
+    // 自分の案件なら通ること（誤って全部拒否していないことの確認）。
+    const { request: okReq, url: okUrl } = req("POST", "/api/entries", {
+      ...createBody,
+      project_id: attackerProject.id,
+    });
+    const okRes = await handleEntriesRoute(okReq, env, okUrl, attacker);
+    expect(okRes.status).toBe(201);
+    const created = (await okRes.json()) as { id: number };
+
+    const { request: patchReq, url: patchUrl } = req("PATCH", `/api/entries/${created.id}`, {
+      project_id: ownerProject.id,
+    });
+    const patchRes = await handleEntriesRoute(patchReq, env, patchUrl, attacker);
+    expect(patchRes.status).toBe(404);
+    const entryAfter = await getEntryOwnedByUser(env.DB, created.id, attacker);
+    expect(entryAfter?.project_id).toBe(attackerProject.id);
   });
 });
