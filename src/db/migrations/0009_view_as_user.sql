@@ -1,0 +1,13 @@
+-- Lets the web app and the generated documents show a *different* account's
+-- data than the one that logged in, so a demo dataset can be presented while
+-- the owner's real weekly records keep accumulating untouched in the
+-- background.
+--
+-- Only the authenticated API path honours this pointer. The LINE webhook and
+-- the weekly cron deliberately ignore it and always write to the real
+-- line_user_id — otherwise switching the view would silently redirect
+-- incoming conversations into the demo account.
+--
+-- Nullable ADD COLUMN, so no table rebuild (see migration 0006 for why that
+-- matters on D1).
+ALTER TABLE users ADD COLUMN view_as_user_id TEXT REFERENCES users(line_user_id);

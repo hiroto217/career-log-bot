@@ -1,0 +1,59 @@
+{
+  "name": "career-log-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0001_init.sql",
+    "db:migrate:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0001_init.sql",
+    "db:migrate:0002:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0002_entries_manual_source.sql",
+    "db:migrate:0002:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0002_entries_manual_source.sql",
+    "db:migrate:0003:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0003_profile_document_fields.sql",
+    "db:migrate:0003:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0003_profile_document_fields.sql",
+    "db:migrate:0004:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0004_basic_info_and_process.sql",
+    "db:migrate:0004:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0004_basic_info_and_process.sql",
+    "db:migrate:0005:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0005_entry_include_flag.sql",
+    "db:migrate:0005:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0005_entry_include_flag.sql",
+    "db:migrate:0006:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0006_past_kind_and_imported_source.sql",
+    "db:migrate:0006:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0006_past_kind_and_imported_source.sql",
+    "db:migrate:0007:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0007_profile_main_project_summary.sql",
+    "db:migrate:0007:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0007_profile_main_project_summary.sql",
+    "db:migrate:0008:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0008_project_consolidated_summary.sql",
+    "db:migrate:0008:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0008_project_consolidated_summary.sql",
+    "db:migrate:0009:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0009_view_as_user.sql",
+    "db:migrate:0009:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0009_view_as_user.sql",
+    "db:migrate:0010:local": "wrangler d1 execute career-log-bot-db --local --file=src/db/migrations/0010_error_log.sql",
+    "db:migrate:0010:remote": "wrangler d1 execute career-log-bot-db --remote --file=src/db/migrations/0010_error_log.sql",
+    "view:demo": "node scripts/viewAs.mjs demo",
+    "view:real": "node scripts/viewAs.mjs real",
+    "view:status": "node scripts/viewAs.mjs status",
+    "icon:generate": "node scripts/icon/generateIcon.mjs",
+    "diagram:architecture": "node scripts/diagram/generateArchitecture.mjs",
+    "richmenu:generate": "node scripts/richMenu/generateImage.mjs",
+    "richmenu:setup": "node scripts/richMenu/setup.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.22.0",
+    "@cloudflare/workers-types": "^5.0.0",
+    "sharp": "^0.35.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "docx": "^9",
+    "jszip": "^3.10.1",
+    "pdf-lib": "^1.17.1",
+    "zod": "^4.0.0"
+  },
+  "allowScripts": {
+    "sharp@0.35.2": true,
+    "sharp@0.34.5": true
+  }
+}

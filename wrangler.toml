@@ -1,0 +1,19 @@
+name = "career-log-bot"
+main = "src/index.ts"
+compatibility_date = "2026-08-22"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "career-log-bot-db"
+database_id = "9a72a2c3-ac07-4e14-9918-b46643e0ed12"
+
+[vars]
+LIFF_CHANNEL_ID = "2011320611"
+ALLOWED_ORIGINS = "https://career-log-bot-web.hirhiroto217.workers.dev,http://localhost:5173"
+LIFF_URL = "https://liff.line.me/2011320611-p6dm3tKT"
+
+[triggers]
+# Workers cron day-of-week is 1=Sunday..7=Saturday (not the usual 0=Sunday..6=Saturday),
+# so Friday is 6, not 5. 09:00 UTC Fri = 18:00 JST Fri.
+crons = ["0 9 * * 6"]

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#22303f"/>
+
+  <!-- pencil tucked behind the ear: reads as a small diagonal at icon size,
+       but says "takes notes" up close -->
+  <g transform="rotate(24 455 210)">
+    <rect x="437" y="118" width="36" height="150" rx="8" fill="#e2a253"/>
+    <rect x="437" y="238" width="36" height="30" rx="4" fill="#e9a3ab"/>
+    <polygon points="437,118 473,118 455,72" fill="#e4d5c5"/>
+    <polygon points="447,95 463,95 455,72" fill="#2b3a4a"/>
+  </g>
+
+  <!-- ears -->
+  <polygon points="168,272 236,150 296,246" fill="#f6ece0"/>
+  <polygon points="472,272 404,150 344,246" fill="#f6ece0"/>
+  <polygon points="192,264 238,182 272,250" fill="#e9a3ab"/>
+  <polygon points="448,264 402,182 368,250" fill="#e9a3ab"/>
+
+  <!-- head -->
+  <ellipse cx="320" cy="362" rx="206" ry="180" fill="#f6ece0"/>
+
+  <!-- eyes -->
+  <ellipse cx="246" cy="350" rx="30" ry="34" fill="#2b3a4a"/>
+  <ellipse cx="394" cy="350" rx="30" ry="34" fill="#2b3a4a"/>
+  <circle cx="257" cy="338" r="10" fill="#ffffff"/>
+  <circle cx="405" cy="338" r="10" fill="#ffffff"/>
+
+  <!-- nose and mouth -->
+  <polygon points="303,414 337,414 320,432" fill="#e9a3ab"/>
+  <path d="M320 432 v14" stroke="#2b3a4a" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M320 446 q-22 20 -40 2 M320 446 q22 20 40 2"
+        stroke="#2b3a4a" stroke-width="7" stroke-linecap="round" fill="none"/>
+
+  <!-- whiskers -->
+  <g stroke="#e4d5c5" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M150 386 h66"/>
+    <path d="M156 420 h60"/>
+    <path d="M490 386 h-66"/>
+    <path d="M484 420 h-60"/>
+  </g>
+</svg>
