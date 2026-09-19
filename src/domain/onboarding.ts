@@ -1,5 +1,5 @@
-import { upsertProfileName } from "../db/repositories/profiles";
-import { setPendingAction } from "../db/repositories/users";
+import { upsertProfileNameStatement } from "../db/repositories/profiles";
+import { setPendingAction, setPendingActionStatement } from "../db/repositories/users";
 import type { PendingAction } from "../types";
 
 export const ONBOARDING_PROMPT =
@@ -27,8 +27,19 @@ export async function handlePendingAction(
   switch (pendingAction) {
     case "awaiting_profile_name":
     case "awaiting_profile_name_update": {
-      await upsertProfileName(db, userId, name);
-      await setPendingAction(db, userId, null);
+      // Leave pending_action untouched on a blank reply so the next message
+      // retries this same step instead of silently saving an empty name.
+      if (!name) {
+        return pendingAction === "awaiting_profile_name"
+          ? "お名前が読み取れませんでした。もう一度、お名前を教えてください。"
+          : PROFILE_UPDATE_PROMPT;
+      }
+      // Batched so a failure between the two writes can't leave
+      // pending_action stuck after the name was already saved.
+      await db.batch([
+        upsertProfileNameStatement(db, userId, name),
+        setPendingActionStatement(db, userId, null),
+      ]);
       return pendingAction === "awaiting_profile_name"
         ? `${name}さん、よろしくお願いします！🙌\n毎週金曜18時に「今週どうでした？」って聞きに来ますが、それ以外のときでも話しかけてもらえればいつでも記録できます💬\n過去に作った職務経歴書があれば、下のリッチメニューの「過去経歴書のインポート」からサクッと取り込めますよ📄✨`
         : `お名前を「${name}」に更新しました。`;

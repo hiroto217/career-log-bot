@@ -14,9 +14,13 @@ import { PROFILE_UPDATE_PROMPT } from "./onboarding";
 import { DASHBOARD_WORDS } from "../config";
 import type { UserRow } from "../types";
 
-function isDashboardRequest(message: string): boolean {
+export function isDashboardRequest(message: string): boolean {
   const trimmed = message.trim();
   return DASHBOARD_WORDS.some((w) => trimmed === w || trimmed.startsWith(w));
+}
+
+export function dashboardReply(liffUrl: string): string[] {
+  return [`こちらから記録の確認・編集ができます:\n${liffUrl}`];
 }
 
 /**
@@ -48,7 +52,7 @@ export async function dispatchMessage(
   }
 
   if (isDashboardRequest(message)) {
-    return [`こちらから記録の確認・編集ができます:\n${liffUrl}`];
+    return dashboardReply(liffUrl);
   }
 
   const mainProject = user.current_main_project_id
@@ -92,9 +96,12 @@ export async function dispatchMessage(
       return [await generateSkillsInventoryText(client, entries, name)];
     }
     case "profile_update": {
-      if (classification.extracted.new_profile_name) {
-        await upsertProfileName(db, user.line_user_id, classification.extracted.new_profile_name);
-        return [`お名前を「${classification.extracted.new_profile_name}」に更新しました。`];
+      // .trim() so a whitespace-only extraction falls through to the
+      // re-prompt below instead of saving a blank display_name.
+      const newName = classification.extracted.new_profile_name?.trim();
+      if (newName) {
+        await upsertProfileName(db, user.line_user_id, newName);
+        return [`お名前を「${newName}」に更新しました。`];
       }
       await setPendingAction(db, user.line_user_id, "awaiting_profile_name_update");
       return [PROFILE_UPDATE_PROMPT];

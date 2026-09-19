@@ -12,8 +12,8 @@ import {
 import { replyText } from "../line/client";
 import { getClaudeClient } from "../ai/claude";
 import { getOrCreateUser, setUserStatus } from "../db/repositories/users";
-import { handlePendingAction, ONBOARDING_PROMPT } from "../domain/onboarding";
-import { dispatchMessage } from "../domain/commands";
+import { handlePendingAction, ONBOARDING_PROMPT, PROFILE_UPDATE_PROMPT } from "../domain/onboarding";
+import { dashboardReply, dispatchMessage, isDashboardRequest } from "../domain/commands";
 import { notifyError } from "../domain/errorNotifier";
 
 async function markProcessedOnce(db: D1Database, eventId: string): Promise<boolean> {
@@ -77,7 +77,7 @@ async function processEvents(body: LineWebhookBody, env: Env): Promise<void> {
   }
 }
 
-async function handleEvent(
+export async function handleEvent(
   event: LineWebhookBody["events"][number],
   env: Env,
   client: ReturnType<typeof getClaudeClient>
@@ -97,6 +97,8 @@ async function handleEvent(
     if (user.status !== "active") await setUserStatus(env.DB, event.source.userId, "active");
     if (user.pending_action === "awaiting_profile_name") {
       await replyText(env.LINE_CHANNEL_ACCESS_TOKEN, event.replyToken, [ONBOARDING_PROMPT]);
+    } else if (user.pending_action === "awaiting_profile_name_update") {
+      await replyText(env.LINE_CHANNEL_ACCESS_TOKEN, event.replyToken, [PROFILE_UPDATE_PROMPT]);
     }
     return;
   }
@@ -104,6 +106,13 @@ async function handleEvent(
   if (isMessageEvent(event) && isTextMessageEvent(event) && isFromUser(event.source)) {
     const user = await getOrCreateUser(env.DB, event.source.userId);
     const text = event.message.text;
+
+    // Checked before pending_action so a dashboard request typed mid-
+    // onboarding/name-update isn't swallowed as the answer to that prompt.
+    if (isDashboardRequest(text)) {
+      await replyText(env.LINE_CHANNEL_ACCESS_TOKEN, event.replyToken, dashboardReply(env.LIFF_URL));
+      return;
+    }
 
     if (user.pending_action) {
       const reply = await handlePendingAction(env.DB, user.line_user_id, user.pending_action, text);

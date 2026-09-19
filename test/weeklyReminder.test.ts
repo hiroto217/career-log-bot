@@ -3,6 +3,7 @@ import { env } from "cloudflare:test";
 import schema from "../src/db/schema.sql?raw";
 import { getOrCreateUser } from "../src/db/repositories/users";
 import { runWeeklyReminder, type RemindUser } from "../src/cron/weeklyReminder";
+import type { Env } from "../src/types";
 
 function parseStatements(sql: string): string[] {
   return sql
@@ -26,6 +27,11 @@ beforeAll(async () => {
 describe("runWeeklyReminder", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    // In afterEach rather than a manual mockRestore() at the end of each
+    // test body, so an assertion that throws earlier in the test still
+    // restores console.error instead of leaving it silently swallowed for
+    // every test that runs after it in this file.
+    vi.restoreAllMocks();
   });
 
   it("still reminds everyone else when one user's reminder throws", async () => {
@@ -44,8 +50,14 @@ describe("runWeeklyReminder", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
+    // Set explicitly rather than relying on ADMIN_LINE_USER_ID coming from
+    // ambient .dev.vars — without this, the fetchMock assertion below is
+    // silently skipped (notifyError's shouldPush is false) on a fresh clone
+    // or in CI, where no .dev.vars exists.
+    const testEnv: Env = { ...env, ADMIN_LINE_USER_ID: "U_test_admin" };
+
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(runWeeklyReminder(env, remind)).resolves.toBeUndefined();
+    await expect(runWeeklyReminder(testEnv, remind)).resolves.toBeUndefined();
 
     expect(attempted).toEqual(["U_reminder_1", "U_reminder_2", "U_reminder_3"]);
     expect(consoleError).toHaveBeenCalled();
@@ -53,7 +65,6 @@ describe("runWeeklyReminder", () => {
       "https://api.line.me/v2/bot/message/push",
       expect.anything()
     );
-    consoleError.mockRestore();
   });
 
   it("reminds every active user when nothing fails", async () => {

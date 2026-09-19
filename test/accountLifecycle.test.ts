@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
 import schema from "../src/db/schema.sql?raw";
 import { getOrCreateUser, getUser, listActiveUsers, setUserStatus } from "../src/db/repositories/users";
@@ -19,13 +19,10 @@ function parseStatements(sql: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-let seeded = false;
-beforeEach(async () => {
-  if (seeded) return;
+beforeAll(async () => {
   for (const statement of parseStatements(schema)) {
     await env.DB.prepare(statement).run();
   }
-  seeded = true;
 });
 
 /** Builds an account with a row in every table, so deletion is exercised
@@ -71,17 +68,22 @@ describe("ブロック・再フォローの状態", () => {
     expect((await listActiveUsers(env.DB)).map((u) => u.line_user_id)).toContain(userId);
   });
 
-  it("他人の view_as_user_id から参照されているアカウントは対象から外れる", async () => {
-    const viewer = "U_view_owner";
+  it("DEMO_ アカウントは view_as_user_id から参照されていなくても対象から外れる", async () => {
+    const owner = "U_view_owner";
     const demo = "DEMO_view_target";
-    await getOrCreateUser(env.DB, viewer);
+    await getOrCreateUser(env.DB, owner);
     await getOrCreateUser(env.DB, demo);
-    await env.DB.prepare("UPDATE users SET view_as_user_id = ? WHERE line_user_id = ?")
-      .bind(demo, viewer)
-      .run();
 
-    const ids = (await listActiveUsers(env.DB)).map((u) => u.line_user_id);
-    expect(ids).toContain(viewer);
+    // 誰の view_as_user_id からも参照されていない状態（npm run view:real 切り替え後
+    // に再現する状態）でも除外されること。
+    let ids = (await listActiveUsers(env.DB)).map((u) => u.line_user_id);
+    expect(ids).toContain(owner);
+    expect(ids).not.toContain(demo);
+
+    await env.DB.prepare("UPDATE users SET view_as_user_id = ? WHERE line_user_id = ?")
+      .bind(demo, owner)
+      .run();
+    ids = (await listActiveUsers(env.DB)).map((u) => u.line_user_id);
     expect(ids).not.toContain(demo);
   });
 });

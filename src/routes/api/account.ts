@@ -43,6 +43,11 @@ export async function handleAccountRoute(
     );
   }
 
-  await deleteAccount(env.DB, user.line_user_id);
+  try {
+    await deleteAccount(env.DB, user.line_user_id);
+  } catch (error) {
+    console.error("failed to delete account:", error);
+    return json({ error: "削除に失敗しました。時間をおいて再度お試しください。" }, 500);
+  }
   return json({ deleted: true });
 }

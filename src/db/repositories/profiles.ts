@@ -1,17 +1,24 @@
 import type { ProfileRow } from "../../types";
 
+export function upsertProfileNameStatement(
+  db: D1Database,
+  lineUserId: string,
+  displayName: string
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO profiles (user_id, display_name) VALUES (?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET display_name = excluded.display_name, updated_at = datetime('now')`
+    )
+    .bind(lineUserId, displayName);
+}
+
 export async function upsertProfileName(
   db: D1Database,
   lineUserId: string,
   displayName: string
 ): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO profiles (user_id, display_name) VALUES (?, ?)
-       ON CONFLICT (user_id) DO UPDATE SET display_name = excluded.display_name, updated_at = datetime('now')`
-    )
-    .bind(lineUserId, displayName)
-    .run();
+  await upsertProfileNameStatement(db, lineUserId, displayName).run();
 }
 
 export async function getProfileName(db: D1Database, lineUserId: string): Promise<string | null> {
