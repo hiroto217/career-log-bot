@@ -9,11 +9,11 @@ import {
   isUnfollowEvent,
   type LineWebhookBody,
 } from "../line/types";
-import { replyText } from "../line/client";
+import { replyText, replyUriButton } from "../line/client";
 import { getClaudeClient } from "../ai/claude";
 import { getOrCreateUser, setUserStatus } from "../db/repositories/users";
 import { handlePendingAction, ONBOARDING_PROMPT, PROFILE_UPDATE_PROMPT } from "../domain/onboarding";
-import { dashboardReply, dispatchMessage, isDashboardRequest } from "../domain/commands";
+import { dispatchMessage, isDashboardRequest } from "../domain/commands";
 import { notifyError } from "../domain/errorNotifier";
 
 async function markProcessedOnce(db: D1Database, eventId: string): Promise<boolean> {
@@ -110,7 +110,16 @@ export async function handleEvent(
     // Checked before pending_action so a dashboard request typed mid-
     // onboarding/name-update isn't swallowed as the answer to that prompt.
     if (isDashboardRequest(text)) {
-      await replyText(env.LINE_CHANNEL_ACCESS_TOKEN, event.replyToken, dashboardReply(env.LIFF_URL));
+      // A button, not the raw URL as text — https://liff.line.me/<id> is
+      // how LINE recognizes a LIFF launch (silent auto-login), but nobody
+      // needs to actually see that string.
+      await replyUriButton(
+        env.LINE_CHANNEL_ACCESS_TOKEN,
+        event.replyToken,
+        "こちらから記録の確認・編集ができます",
+        "マイページを開く",
+        env.LIFF_URL
+      );
       return;
     }
 
