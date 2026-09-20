@@ -5,8 +5,8 @@ import type { PendingAction } from "../types";
 export const ONBOARDING_PROMPT =
   "はじめまして！📝 キャリア記録Botです。日々のお仕事をLINEでゆるっと記録して、職務経歴書づくりをお手伝いします。\n\n" +
   "ご利用の前に利用規約とプライバシーポリシーをご確認ください（入力内容はAIでの解析のため外部サービスに送信されます）。\n" +
-  "利用規約: https://career-log-bot-web.hirhiroto217.workers.dev/terms\n" +
-  "プライバシーポリシー: https://career-log-bot-web.hirhiroto217.workers.dev/privacy\n\n" +
+  "利用規約: https://app.kyarilog.com/terms\n" +
+  "プライバシーポリシー: https://app.kyarilog.com/privacy\n\n" +
   "まずはお名前を教えてください（経歴書に使います）！";
 
 export const PROFILE_UPDATE_PROMPT = "新しいお名前を教えてください。";
