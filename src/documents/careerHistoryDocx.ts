@@ -9,6 +9,7 @@ import {
   sectionPageSizeDefaults,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   WidthType,
 } from "docx";
@@ -86,25 +87,41 @@ const TABLE_BORDERS = {
  */
 const TABLE_WIDTH_DXA = sectionPageSizeDefaults.WIDTH - sectionMarginDefaults.LEFT - sectionMarginDefaults.RIGHT;
 
-function columnWidthDxa(fraction: number): number {
-  return Math.round(TABLE_WIDTH_DXA * fraction);
-}
-
 /** Per-column widths (DXA) matching PROJECT_TABLE_COLUMNS' fractions. Passed
  * to every Table as columnWidths — without it, docx writes a placeholder
  * <w:tblGrid> (equal-width gridCol entries) that ignores each cell's own
  * width; Word reconciles that against the per-cell tcW and renders fine
  * regardless, but Quick Look apparently takes the tblGrid at face value,
- * which is the real source of the sliver-width columns. */
-const COLUMN_WIDTHS_DXA = PROJECT_TABLE_COLUMNS.map((col) => columnWidthDxa(col.widthFraction));
+ * which is the real source of the sliver-width columns.
+ *
+ * Every Table also sets layout: FIXED. Without it, tblGrid/tcW are only
+ * hints and a renderer is free to auto-fit each column to its own content
+ * (the default "autofit" layout) — since each project now gets its own
+ * separate Table, that made the same column land at a different width in
+ * every project's table depending on how short/long that project's values
+ * happened to be (e.g. a lone "-" shrinking a column). FIXED forces every
+ * table to actually use these widths, so columns line up project to
+ * project regardless of content length.
+ *
+ * The last column absorbs whatever Math.round leaves over, so the sum
+ * always equals TABLE_WIDTH_DXA exactly — a stray 1-2 dxa mismatch between
+ * the declared table width and the sum of its columns is exactly the kind
+ * of inconsistency an already-loose renderer could use as an excuse to
+ * fall back to auto-fitting. */
+const COLUMN_WIDTHS_DXA = (() => {
+  const widths = PROJECT_TABLE_COLUMNS.map((col) => Math.round(TABLE_WIDTH_DXA * col.widthFraction));
+  const remainder = TABLE_WIDTH_DXA - widths.reduce((sum, w) => sum + w, 0);
+  widths[widths.length - 1] = widths[widths.length - 1]! + remainder;
+  return widths;
+})();
 
 function buildColumnHeaderTable(): Table {
   const headerRow = new TableRow({
     tableHeader: true,
     children: PROJECT_TABLE_COLUMNS.map(
-      (col) =>
+      (col, i) =>
         new TableCell({
-          width: { size: columnWidthDxa(col.widthFraction), type: WidthType.DXA },
+          width: { size: COLUMN_WIDTHS_DXA[i]!, type: WidthType.DXA },
           shading: { fill: "D9D9D9" },
           children: [new Paragraph({ text: col.label, alignment: AlignmentType.CENTER })],
         })
@@ -113,6 +130,7 @@ function buildColumnHeaderTable(): Table {
   return new Table({
     width: { size: TABLE_WIDTH_DXA, type: WidthType.DXA },
     columnWidths: COLUMN_WIDTHS_DXA,
+    layout: TableLayoutType.FIXED,
     borders: TABLE_BORDERS,
     rows: [headerRow],
   });
@@ -144,10 +162,9 @@ function buildProjectRowsTable(
     const values = [row.period, row.role, row.process, row.technologies, row.taskAndAchievements];
     return new TableRow({
       children: values.map((value, i) => {
-        const col = PROJECT_TABLE_COLUMNS[i]!;
         const isLast = i === values.length - 1;
         return new TableCell({
-          width: { size: columnWidthDxa(col.widthFraction), type: WidthType.DXA },
+          width: { size: COLUMN_WIDTHS_DXA[i]!, type: WidthType.DXA },
           children: isLast ? value.split("\n").map((line) => new Paragraph(line)) : [new Paragraph(value)],
         });
       }),
@@ -156,6 +173,7 @@ function buildProjectRowsTable(
   return new Table({
     width: { size: TABLE_WIDTH_DXA, type: WidthType.DXA },
     columnWidths: COLUMN_WIDTHS_DXA,
+    layout: TableLayoutType.FIXED,
     borders: TABLE_BORDERS,
     rows,
   });
