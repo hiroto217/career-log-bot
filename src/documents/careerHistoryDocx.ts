@@ -5,6 +5,8 @@ import {
   HeadingLevel,
   Packer,
   Paragraph,
+  sectionMarginDefaults,
+  sectionPageSizeDefaults,
   Table,
   TableCell,
   TableRow,
@@ -17,6 +19,7 @@ import {
   groupEntriesByProject,
   PROJECT_TABLE_COLUMNS,
   sortGroupsChronologically,
+  type ProjectGroup,
 } from "./entriesFormatter";
 
 type DocProfile = Pick<
@@ -63,68 +66,112 @@ function buildBasicInfoParagraphs(profile: DocProfile): Paragraph[] {
 }
 
 const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 4, color: "999999" };
+const TABLE_BORDERS = {
+  top: TABLE_BORDER,
+  bottom: TABLE_BORDER,
+  left: TABLE_BORDER,
+  right: TABLE_BORDER,
+  insideHorizontal: TABLE_BORDER,
+  insideVertical: TABLE_BORDER,
+};
 
-function buildProjectDetailsTable(
-  entries: EntryWithProject[],
-  consolidate: boolean,
-  summaries: Map<number, string>
-): Table {
+/**
+ * Absolute (DXA/twip) widths, not PERCENTAGE — Quick Look (the iOS
+ * "ファイル" app's preview, distinct from Word itself) doesn't reliably
+ * honor percentage-based table/cell widths and squeezes every column to a
+ * sliver, wrapping text one character per line. Derived from the
+ * document's actual page width and default margins (no explicit page or
+ * margin is set anywhere else in this file) rather than a hardcoded
+ * number, so it stays correct if those are ever set.
+ */
+const TABLE_WIDTH_DXA = sectionPageSizeDefaults.WIDTH - sectionMarginDefaults.LEFT - sectionMarginDefaults.RIGHT;
+
+function columnWidthDxa(fraction: number): number {
+  return Math.round(TABLE_WIDTH_DXA * fraction);
+}
+
+/** Per-column widths (DXA) matching PROJECT_TABLE_COLUMNS' fractions. Passed
+ * to every Table as columnWidths — without it, docx writes a placeholder
+ * <w:tblGrid> (equal-width gridCol entries) that ignores each cell's own
+ * width; Word reconciles that against the per-cell tcW and renders fine
+ * regardless, but Quick Look apparently takes the tblGrid at face value,
+ * which is the real source of the sliver-width columns. */
+const COLUMN_WIDTHS_DXA = PROJECT_TABLE_COLUMNS.map((col) => columnWidthDxa(col.widthFraction));
+
+function buildColumnHeaderTable(): Table {
   const headerRow = new TableRow({
     tableHeader: true,
     children: PROJECT_TABLE_COLUMNS.map(
       (col) =>
         new TableCell({
-          width: { size: col.widthFraction * 100, type: WidthType.PERCENTAGE },
+          width: { size: columnWidthDxa(col.widthFraction), type: WidthType.DXA },
           shading: { fill: "D9D9D9" },
           children: [new Paragraph({ text: col.label, alignment: AlignmentType.CENTER })],
         })
     ),
   });
-
-  const rows: TableRow[] = [headerRow];
-  for (const group of sortGroupsChronologically(groupEntriesByProject(entries))) {
-    rows.push(
-      new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: PROJECT_TABLE_COLUMNS.length,
-            shading: { fill: "F2F2F2" },
-            children: [
-              new Paragraph(`${group.projectName}${group.projectKind === "main" ? "（進行中）" : ""}`),
-            ],
-          }),
-        ],
-      })
-    );
-    for (const row of buildProjectDetailRows(group, consolidate, summaries.get(group.projectId))) {
-      rows.push(
-        new TableRow({
-          children: [
-            new TableCell({ children: [new Paragraph(row.period)] }),
-            new TableCell({ children: [new Paragraph(row.role)] }),
-            new TableCell({ children: [new Paragraph(row.process)] }),
-            new TableCell({ children: [new Paragraph(row.technologies)] }),
-            new TableCell({
-              children: row.taskAndAchievements.split("\n").map((line) => new Paragraph(line)),
-            }),
-          ],
-        })
-      );
-    }
-  }
-
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: {
-      top: TABLE_BORDER,
-      bottom: TABLE_BORDER,
-      left: TABLE_BORDER,
-      right: TABLE_BORDER,
-      insideHorizontal: TABLE_BORDER,
-      insideVertical: TABLE_BORDER,
-    },
+    width: { size: TABLE_WIDTH_DXA, type: WidthType.DXA },
+    columnWidths: COLUMN_WIDTHS_DXA,
+    borders: TABLE_BORDERS,
+    rows: [headerRow],
+  });
+}
+
+/**
+ * A shaded full-width paragraph, not a spanned table cell, so it sits
+ * outside the table's grid entirely. iOS's Quick Look preview (the default
+ * viewer when opening a downloaded .docx from the "ファイル" app — distinct
+ * from Word itself) doesn't reliably render a table row with a spanned
+ * cell, breaking that table's borders/layout; a real Word desktop/mobile
+ * app renders the old spanned-cell version fine, but Quick Look is how
+ * most people will actually first open this file.
+ */
+function buildProjectDivider(group: ProjectGroup): Paragraph {
+  return new Paragraph({
+    shading: { fill: "F2F2F2" },
+    spacing: { before: 200 },
+    text: `${group.projectName}${group.projectKind === "main" ? "（進行中）" : ""}`,
+  });
+}
+
+function buildProjectRowsTable(
+  group: ProjectGroup,
+  consolidate: boolean,
+  summary: string | undefined
+): Table {
+  const rows = buildProjectDetailRows(group, consolidate, summary).map((row) => {
+    const values = [row.period, row.role, row.process, row.technologies, row.taskAndAchievements];
+    return new TableRow({
+      children: values.map((value, i) => {
+        const col = PROJECT_TABLE_COLUMNS[i]!;
+        const isLast = i === values.length - 1;
+        return new TableCell({
+          width: { size: columnWidthDxa(col.widthFraction), type: WidthType.DXA },
+          children: isLast ? value.split("\n").map((line) => new Paragraph(line)) : [new Paragraph(value)],
+        });
+      }),
+    });
+  });
+  return new Table({
+    width: { size: TABLE_WIDTH_DXA, type: WidthType.DXA },
+    columnWidths: COLUMN_WIDTHS_DXA,
+    borders: TABLE_BORDERS,
     rows,
   });
+}
+
+function buildProjectDetailsSection(
+  entries: EntryWithProject[],
+  consolidate: boolean,
+  summaries: Map<number, string>
+): (Paragraph | Table)[] {
+  const children: (Paragraph | Table)[] = [buildColumnHeaderTable()];
+  for (const group of sortGroupsChronologically(groupEntriesByProject(entries))) {
+    children.push(buildProjectDivider(group));
+    children.push(buildProjectRowsTable(group, consolidate, summaries.get(group.projectId)));
+  }
+  return children;
 }
 
 export async function buildCareerHistoryDocx(
@@ -143,7 +190,7 @@ export async function buildCareerHistoryDocx(
     heading("活かせる経験・スキル一覧"),
     ...textBlock(profile.skills_summary, "（未入力です）"),
     heading("案件詳細"),
-    buildProjectDetailsTable(entries, consolidate, summaries),
+    ...buildProjectDetailsSection(entries, consolidate, summaries),
     heading("自己PR"),
     ...textBlock(profile.self_pr, "（未入力です）"),
   ];
