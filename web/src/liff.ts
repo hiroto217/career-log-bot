@@ -23,6 +23,16 @@ export function getIdToken(): string {
   return token;
 }
 
+/**
+ * Opens a URL in the device's actual browser instead of LINE's in-app one.
+ * Needed for file downloads: LINE's iOS in-app browser doesn't reliably
+ * support the blob-URL + synthetic-click trick (the button silently does
+ * nothing), but a real browser handles Content-Disposition natively.
+ */
+export function openExternal(url: string): void {
+  liff.openWindow({ url, external: true });
+}
+
 const REAUTH_ATTEMPTED_KEY = "career-log-bot:reauth-attempted";
 
 /**

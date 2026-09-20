@@ -1,4 +1,4 @@
-import { getIdToken, reauthenticate } from "../liff";
+import { getIdToken, openExternal, reauthenticate } from "../liff";
 import type { EntryRow, ProjectKind, ProjectRow } from "../../../src/types";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -152,53 +152,34 @@ export async function saveProjectSummary(projectId: number, summary: string): Pr
 }
 
 /**
- * Downloads the Word document and triggers a save via a synthetic
- * <a download> click — a plain <a href> can't carry the Authorization
- * header, so the file has to be fetched as a blob first. Browsers can't
- * preview .docx inline, so this stays a direct download.
+ * Opens a download/preview URL in the device's real browser rather than
+ * fetching it as a blob — LINE's iOS in-app browser doesn't reliably
+ * support the blob-URL + synthetic-click/window.open tricks (the button
+ * silently does nothing). A plain link can't carry the Authorization
+ * header, so the ID token travels as a query param instead (accepted only
+ * for these download routes — see requireLineUser).
  */
+function openDownload(path: string): void {
+  const url = new URL(`${API_BASE_URL}${path}`);
+  url.searchParams.set("token", getIdToken());
+  openExternal(url.toString());
+}
+
+/** Triggers a save of the Word document. Browsers can't preview .docx
+ * inline, so this stays a direct download (Content-Disposition: attachment). */
 export async function downloadWordDocument(consolidateMain: boolean): Promise<void> {
-  const path = `/api/documents/career-history.docx${consolidateMain ? "?consolidateMain=1" : ""}`;
-  const res = await apiFetch(path);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "career-history.docx";
-  a.click();
-  URL.revokeObjectURL(url);
+  openDownload(`/api/documents/career-history.docx${consolidateMain ? "?consolidateMain=1" : ""}`);
 }
 
-/**
- * Opens the PDF in a new tab using the browser's built-in PDF viewer
- * (preview before deciding to save — the viewer itself offers print/save).
- * The blob URL is deliberately not revoked: the new tab may still be
- * loading it when this function returns, and there's no reliable signal
- * for "done with it" to revoke on — an occasional unrevoked blob URL per
- * click is an acceptable tradeoff for a low-traffic personal tool.
- */
+/** Opens the PDF in the device's browser (preview before deciding to save —
+ * the viewer itself offers print/save; Content-Disposition: inline). */
 export async function previewPdfDocument(consolidateMain: boolean): Promise<void> {
-  const path = `/api/documents/career-history.pdf${consolidateMain ? "?consolidateMain=1" : ""}`;
-  const res = await apiFetch(path);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank");
+  openDownload(`/api/documents/career-history.pdf${consolidateMain ? "?consolidateMain=1" : ""}`);
 }
 
-/**
- * Downloads a full JSON backup (profile + projects + entries). Same synthetic
- * <a download> trick as the Word download — a plain link can't carry the
- * Authorization header.
- */
+/** Downloads a full JSON backup (profile + projects + entries). */
 export async function downloadDataBackup(): Promise<void> {
-  const res = await apiFetch("/api/export");
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `career-log-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  openDownload("/api/export");
 }
 
 /** Irreversibly deletes the signed-in account and everything in it. The

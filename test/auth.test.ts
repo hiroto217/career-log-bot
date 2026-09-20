@@ -83,4 +83,24 @@ describe("requireLineUser", () => {
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.user.line_user_id).toBe(userId);
   });
+
+  it("accepts a ?token= query param on a download route (no Authorization header possible from a direct browser navigation)", async () => {
+    const userId = "U_auth_download";
+    await getOrCreateUser(env.DB, userId);
+    mockLineVerify({ sub: userId, aud: env.LIFF_CHANNEL_ID, iss: "https://access.line.me" });
+    const request = new Request("https://example.com/api/documents/career-history.pdf?token=token");
+    const result = await requireLineUser(request, env);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.user.line_user_id).toBe(userId);
+  });
+
+  it("ignores ?token= on a non-download route — it isn't a second auth channel for the whole API", async () => {
+    const userId = "U_auth_not_download";
+    await getOrCreateUser(env.DB, userId);
+    mockLineVerify({ sub: userId, aud: env.LIFF_CHANNEL_ID, iss: "https://access.line.me" });
+    const request = new Request("https://example.com/api/entries?token=token");
+    const result = await requireLineUser(request, env);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.response.status).toBe(401);
+  });
 });

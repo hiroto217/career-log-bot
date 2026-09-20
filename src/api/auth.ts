@@ -48,9 +48,21 @@ export type AuthResult =
  * profile/main-project state, and there's no web-only onboarding flow to
  * resolve that; they're told to message the bot first instead.
  */
+/** Routes opened as a direct browser navigation (liff.openWindow) rather
+ * than a fetch() call, so they can't carry an Authorization header — a
+ * plain <a href>/window.open can't attach one, and LINE's iOS in-app
+ * browser doesn't reliably support the blob-URL download tricks that would
+ * otherwise avoid this. The token travels as a query param instead, scoped
+ * to only these paths so it isn't a second auth channel for the whole API. */
+function isDownloadRoute(pathname: string): boolean {
+  return pathname.startsWith("/api/documents/") || pathname === "/api/export";
+}
+
 export async function requireLineUser(request: Request, env: Env): Promise<AuthResult> {
   const header = request.headers.get("Authorization");
-  const idToken = header?.startsWith("Bearer ") ? header.slice(7) : null;
+  const url = new URL(request.url);
+  const queryToken = isDownloadRoute(url.pathname) ? url.searchParams.get("token") : null;
+  const idToken = header?.startsWith("Bearer ") ? header.slice(7) : queryToken;
   if (!idToken) {
     return { ok: false, response: new Response("missing bearer token", { status: 401 }) };
   }
