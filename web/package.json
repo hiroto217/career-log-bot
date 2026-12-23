@@ -10,7 +10,7 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
-    "@line/liff": "^2.24.0",
+    "@line/liff": "^2.31.1",
     "react": "^19",
     "react-dom": "^19"
   },
